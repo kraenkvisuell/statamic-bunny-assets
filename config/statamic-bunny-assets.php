@@ -24,8 +24,8 @@ return [
     'original_gifs' => true,
 
     /*
-    | Disks with `'driver' => 'bunny'` are S3 disks whose reads are retried
-    | (Filesystem\RetryingReads): `retries` and `retry_delay` (ms, doubled per retry) can be set
+    | Disks with `'driver' => 'bunny'` are S3 disks whose reads and writes are retried
+    | (Filesystem\RetryingAdapter): `retries` and `retry_delay` (ms, doubled per retry) can be set
     | per disk; these are the defaults.
     */
     'retries' => 3,

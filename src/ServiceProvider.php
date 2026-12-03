@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Kraenkvisuell\StatamicBunnyAssets\Assets\CdnThumbnailAsset;
 use Kraenkvisuell\StatamicBunnyAssets\Assets\LockingAssetContainerContents;
 use Kraenkvisuell\StatamicBunnyAssets\Fieldtypes\CdnThumbnailAssets;
-use Kraenkvisuell\StatamicBunnyAssets\Filesystem\RetryingReads;
+use Kraenkvisuell\StatamicBunnyAssets\Filesystem\RetryingAdapter;
 use Kraenkvisuell\StatamicBunnyAssets\Imaging\OriginalGifManipulator;
 use League\Flysystem\Filesystem as Flysystem;
 use Statamic\Assets\AssetContainerContents;
@@ -64,12 +64,12 @@ class ServiceProvider extends AddonServiceProvider
         $this->app->bind(ImageManipulator::class, fn ($app) => new OriginalGifManipulator($app->make(UrlBuilder::class)));
     }
 
-    // `'driver' => 'bunny'`: the S3 driver with retried reads (see Filesystem\RetryingReads)
+    // `'driver' => 'bunny'`: the S3 driver with retried reads and writes (see Filesystem\RetryingAdapter)
     protected function registerDisk(): void
     {
         Storage::extend('bunny', function ($app, array $config) {
             $s3 = Storage::createS3Driver($config);
-            $adapter = new RetryingReads(
+            $adapter = new RetryingAdapter(
                 $s3->getAdapter(),
                 $config['retries'] ?? config('statamic-bunny-assets.retries', 3),
                 $config['retry_delay'] ?? config('statamic-bunny-assets.retry_delay', 500),

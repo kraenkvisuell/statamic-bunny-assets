@@ -1,6 +1,6 @@
 {
     "name": "kraenkvisuell/statamic-bunny-assets",
-    "description": "Statamic 6 on Bunny Storage + CDN: parallel uploads that don't drop each other's files, CP thumbnails from the Glide CDN, original GIFs, retried reads and a meta cache warmer.",
+    "description": "Statamic 6 on Bunny Storage + CDN: parallel uploads that don't drop each other's files, CP thumbnails from the Glide CDN, original GIFs, retried reads and writes and a meta cache warmer.",
     "homepage": "https://github.com/kraenkvisuell/statamic-bunny-assets",
     "keywords": [
         "statamic",
