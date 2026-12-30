@@ -9,7 +9,7 @@ runs asset containers and the Glide cache on it as it is. What goes wrong shows 
 over time. Several uploads at once drop files from the container listing, leaving assets with empty
 meta that Glide rejects and the CP can't delete. CP thumbnails are reloaded on every visit because
 the pull zone sends them as `no-cache`. Animated GIFs time out in Glide or fail to upload, and a
-replica briefly out of step aborts a render or a meta write. This addon fixes those, and warms the
+replica briefly out of step or a rejected PUT aborts a render, an upload or a meta write. This addon fixes those, and warms the
 asset meta cache so pages with many images stay fast after a deploy.
 
 ```bash
@@ -18,7 +18,7 @@ php artisan vendor:publish --tag=statamic-bunny-assets-config   # only to change
 ```
 
 Then switch the Bunny disks in `config/filesystems.php` from `'driver' => 's3'` to
-`'driver' => 'bunny'` (same options otherwise) to get retried reads:
+`'driver' => 'bunny'` (same options otherwise) to get retried reads and writes:
 
 ```php
 'assets' => [
@@ -78,10 +78,13 @@ it only loads what's missing.
   minutes, upscales small ones and produces files too large for a single upload to Bunny (cURL 56).
   `Imaging\OriginalGifManipulator` serves the original file; asking for a format (`fm`) still goes
   through Glide.
-- **`'driver' => 'bunny'` disks**: the S3 driver with retried reads (`Filesystem\RetryingReads`).
-  Bunny's replicas are sometimes out of step and answer 404 or an error for a few seconds; one such
-  read would abort a Glide render or a meta write. Only failures are retried (`retries`,
-  `retry_delay` per disk or in the config); writes pass through.
+- **`'driver' => 'bunny'` disks**: the S3 driver with retried reads and writes
+  (`Filesystem\RetryingAdapter`). Bunny's replicas are sometimes out of step and answer 404 or an
+  error for a few seconds, and its S3 API now and then rejects a PUT with `404 NoSuchBucket`
+  although the zone exists; one such answer would abort a Glide render, fail a CP upload or lose an
+  asset's meta (a generated alt text). Writes, copies and deletes can be repeated without harm on S3;
+  a stream that can't be rewound isn't retried. Only failures are retried (`retries`, `retry_delay`
+  per disk or in the config).
 - **`php artisan bunny-assets:warm-asset-meta`** loads the `.meta/*.yaml` files of all assets into
   Statamic's meta cache, in parallel on S3 disks. Uncached, every image a page renders costs one
   storage request. Run it after a deploy that cleared the cache, on a new server, or after

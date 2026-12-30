@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.6 – 2026-12-30
+
+- `'driver' => 'bunny'` disks retry failed writes too, not only reads: Bunny's S3 API now and then
+  answers a PUT with `404 NoSuchBucket` although the zone exists, which failed CP uploads and lost
+  asset meta written by queued jobs (a generated alt text). Writes, stream writes (rewound first;
+  streams that can't be rewound aren't retried), copies, moves, deletes and visibility changes use
+  the same `retries` / `retry_delay`. `Filesystem\RetryingReads` is now `Filesystem\RetryingAdapter`.
+  No changes needed on the sites.
+
 ## v0.2.5 – 2026-11-20
 
 - Tested on Statamic 6.0.0 as well as the latest 6.x: the listing cells test matches cells by asset

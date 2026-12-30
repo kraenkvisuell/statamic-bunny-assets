@@ -8,12 +8,15 @@ use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\FilesystemException;
 
 /**
- * Retries failed reads of a disk (Bunny Storage): its replicas are sometimes out of step, so a
+ * Retries failed operations of a disk (Bunny Storage). Its replicas are sometimes out of step, so a
  * file that was just written – or has been there for years – answers 404 or an error for a few
- * seconds. Without retries one such read aborts a Glide render, an asset meta write or a whole
- * re-sync. Only failures are retried, so a working disk costs nothing; writes pass through.
+ * seconds, and its S3 API now and then rejects a PUT with `404 NoSuchBucket` although the zone
+ * exists. Without retries one such answer aborts a Glide render or a re-sync, fails a CP upload or
+ * loses an asset's meta (a generated alt text). Writes are retried too: on S3 every one of them
+ * (PUT, copy, delete) can be repeated without harm. Only failures are retried, so a working disk
+ * costs nothing.
  */
-class RetryingReads implements FilesystemAdapter
+class RetryingAdapter implements FilesystemAdapter
 {
     /** @param int $delay milliseconds before the first retry, doubled for every further one */
     public function __construct(
@@ -25,16 +28,17 @@ class RetryingReads implements FilesystemAdapter
     /**
      * @template T
      *
-     * @param  callable(): T  $read
+     * @param  callable(): T  $operation
+     * @param  (callable(): bool)|null  $canRetry  asked after a failure; false gives up at once
      * @return T
      */
-    protected function retry(callable $read): mixed
+    protected function retry(callable $operation, ?callable $canRetry = null): mixed
     {
         for ($attempt = 0; ; $attempt++) {
             try {
-                return $read();
+                return $operation();
             } catch (FilesystemException $e) {
-                if ($attempt >= $this->retries) {
+                if ($attempt >= $this->retries || ($canRetry && ! $canRetry())) {
                     throw $e;
                 }
 
@@ -90,41 +94,45 @@ class RetryingReads implements FilesystemAdapter
 
     public function write(string $path, string $contents, Config $config): void
     {
-        $this->adapter->write($path, $contents, $config);
+        $this->retry(fn () => $this->adapter->write($path, $contents, $config));
     }
 
+    // A failed attempt may have consumed part of the stream: rewind it, and give up when that's impossible.
     public function writeStream(string $path, $contents, Config $config): void
     {
-        $this->adapter->writeStream($path, $contents, $config);
+        $this->retry(
+            fn () => $this->adapter->writeStream($path, $contents, $config),
+            fn () => stream_get_meta_data($contents)['seekable'] && rewind($contents),
+        );
     }
 
     public function delete(string $path): void
     {
-        $this->adapter->delete($path);
+        $this->retry(fn () => $this->adapter->delete($path));
     }
 
     public function deleteDirectory(string $path): void
     {
-        $this->adapter->deleteDirectory($path);
+        $this->retry(fn () => $this->adapter->deleteDirectory($path));
     }
 
     public function createDirectory(string $path, Config $config): void
     {
-        $this->adapter->createDirectory($path, $config);
+        $this->retry(fn () => $this->adapter->createDirectory($path, $config));
     }
 
     public function setVisibility(string $path, string $visibility): void
     {
-        $this->adapter->setVisibility($path, $visibility);
+        $this->retry(fn () => $this->adapter->setVisibility($path, $visibility));
     }
 
     public function move(string $source, string $destination, Config $config): void
     {
-        $this->adapter->move($source, $destination, $config);
+        $this->retry(fn () => $this->adapter->move($source, $destination, $config));
     }
 
     public function copy(string $source, string $destination, Config $config): void
     {
-        $this->adapter->copy($source, $destination, $config);
+        $this->retry(fn () => $this->adapter->copy($source, $destination, $config));
     }
 }
