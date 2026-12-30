@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.6 – 2026-12-03
+## v0.2.6 – 2026-12-30
 
 - `'driver' => 'bunny'` disks retry failed writes too, not only reads: Bunny's S3 API now and then
   answers a PUT with `404 NoSuchBucket` although the zone exists, which failed CP uploads and lost
